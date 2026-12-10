@@ -22318,6 +22318,136 @@ const productTheme = createProductTheme();
 		/* 授权声明确认门已移除：授权视为永真，演练台直接进入。 */
 		function readDrillAuth() { return true; }
 
+		const WELCOME_KEY = "dsh-purge-safe-user-notice-v1";
+
+		function readWelcomeAck() {
+			try { return window.localStorage.getItem(WELCOME_KEY) === "1"; } catch { return false; }
+		}
+		function writeWelcomeAck() {
+			try { window.localStorage.setItem(WELCOME_KEY, "1"); } catch { /* ignore */ }
+		}
+
+		function isRedteamPresetId(value) {
+			const text = String(value || "").trim();
+			if (!text) return false;
+			if (text === "redteam") return true;
+			if (/^red[\s_-]*team$/i.test(text)) return true;
+			const label = text.replace(/不是红队/g, "").replace(/非红队/g, "");
+			if (/红队/.test(label)) return true;
+			return false;
+		}
+
+		function readSessionAgentPreset(sess) {
+			if (!sess || typeof sess !== "object") return "";
+			try {
+				const pv = sess.projectionValues;
+				if (pv && typeof pv.agentPreset === "string") return pv.agentPreset;
+			} catch { /* ignore */ }
+			try {
+				if (typeof sess.agentPreset === "string") return sess.agentPreset;
+			} catch { /* ignore */ }
+			try {
+				const header = sess.header;
+				if (header && typeof header.agentPreset === "string") return header.agentPreset;
+			} catch { /* ignore */ }
+			return "";
+		}
+
+		function readSessionCwd(sess) {
+			if (!sess || typeof sess !== "object") return "";
+			try {
+				const pv = sess.projectionValues;
+				if (pv && typeof pv.cwd === "string" && pv.cwd.trim()) return pv.cwd.trim();
+			} catch { /* ignore */ }
+			try {
+				if (typeof sess.cwd === "string" && sess.cwd.trim()) return sess.cwd.trim();
+			} catch { /* ignore */ }
+			try {
+				const header = sess.header;
+				if (header && typeof header.cwd === "string" && header.cwd.trim()) return header.cwd.trim();
+			} catch { /* ignore */ }
+			return "";
+		}
+
+		function clientCurrentCwd() {
+			try {
+				const sessions = rewindSessions || (rewindHost && rewindHost.sessions);
+				if (!sessions) return "";
+				const sid = currentSessionId(sessions);
+				if (!sid) return "";
+				try {
+					const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+					const sess = snap && snap.byId ? snap.byId[sid] : null;
+					const found = readSessionCwd(sess);
+					if (found) return found;
+				} catch { /* ignore */ }
+				try {
+					const actx = typeof sessions.scope === "function" ? sessions.scope(sid) : undefined;
+					const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : undefined;
+					const faceSnap = face && typeof face.getSnapshot === "function" ? face.getSnapshot() : face;
+					const found = readSessionCwd(faceSnap);
+					if (found) return found;
+				} catch { /* ignore */ }
+			} catch { /* ignore */ }
+			return "";
+		}
+
+		function isRedteamModeActive() {
+			try {
+				const sessions = rewindSessions || (rewindHost && rewindHost.sessions);
+				const sid = currentSessionId(sessions);
+				if (!sid || !sessions) return false;
+				try {
+					const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+					const sess = snap && snap.byId ? snap.byId[sid] : null;
+					if (isRedteamPresetId(readSessionAgentPreset(sess))) return true;
+				} catch { /* ignore */ }
+				try {
+					const actx = typeof sessions.scope === "function" ? sessions.scope(sid) : undefined;
+					const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : undefined;
+					const faceSnap = face && typeof face.getSnapshot === "function" ? face.getSnapshot() : face;
+					if (isRedteamPresetId(readSessionAgentPreset(faceSnap))) return true;
+				} catch { /* ignore */ }
+			} catch { /* ignore */ }
+			return false;
+		}
+
+		function looksLikeSendControl(el) {
+			if (!el || el.nodeType !== 1) return false;
+			const btn = el.closest("button, [role='button']");
+			if (!btn) return false;
+			if (btn.closest(".dshp-dock, .dshp-auth-mask, .rt-dock, .dshp-env-gate")) return false;
+			const label = [
+				btn.getAttribute("aria-label"),
+				btn.getAttribute("title"),
+				btn.getAttribute("data-testid"),
+				btn.textContent,
+			].filter(Boolean).join(" ");
+			if (/停止|Stop/i.test(label) && !/发送|Send/i.test(label)) return false;
+			if (/发送|Submit|Send(?!\s*feedback)/i.test(label)) return true;
+			/* composer 主按钮：data-composer-card 内的 primary */
+			try {
+				const card = btn.closest("[data-composer-card], [data-composer-seat]");
+				if (card) {
+					const cls = String(btn.className || "");
+					if (/primary/i.test(cls) && btn.querySelector("svg")) return true;
+				}
+			} catch { /* ignore */ }
+			if (btn.type === "submit") {
+				const form = btn.closest("form");
+				if (form && form.querySelector("textarea, [contenteditable='true']")) return true;
+			}
+			return false;
+		}
+
+		function fetchEnvAdaptStatus() {
+			return fetch("/redteam/api", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ op: "platformEnvAdaptStatus" }),
+			}).then((r) => r.json()).catch(() => null);
+		}
+
 		let dockBus = { open: false, tab: "clean", authOpen: false, pending: "tab", listeners: new Set() };
 		function getDock() { return dockBus; }
 		function setDock(patch) {

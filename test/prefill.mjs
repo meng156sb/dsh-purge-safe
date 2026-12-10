@@ -192,13 +192,62 @@ test("writePrefill：多对问答全量写入 + system 占位", () => {
   assert.equal(n, 4);
   assert.equal(appends.length, 5);
   assert.equal(appends[0].type, "system/message");
-  assert.equal(appends[1].data.message.content[0].text, "q1");
-  assert.equal(appends[1].data.message.source.kind, PREFILL_SOURCE_KIND);
+  // user/message 的 data 就是消息本身；assistant/message 才包 {turn,step,message,stream}。
+  assert.equal(appends[1].type, "user/message");
+  assert.equal(appends[1].data.message, undefined, "user 行不能再包一层");
+  assert.equal(appends[1].data.role, "user");
+  assert.equal(appends[1].data.content[0].text, "q1");
+  assert.equal(appends[1].data.source.kind, PREFILL_SOURCE_KIND);
   assert.equal(appends[2].data.message.source.provider, "p");
   assert.equal(appends[2].data.message.content[0].text, "a1");
-  assert.equal(appends[3].data.message.content[0].text, "q2");
+  assert.equal(appends[3].type, "user/message");
+  assert.equal(appends[3].data.content[0].text, "q2");
   assert.equal(appends[4].data.message.content[0].text, "a2");
-  assert.equal(appends[3].data.message.source.pair, 1, "第二对 pair 序号");
+  assert.equal(appends[3].data.source.pair, 1, "第二对 pair 序号");
+});
+
+/* 宿主 dsh-session 的 assertMessageEventShape / assertAssistantSettlementShape 契约逐条复刻。
+   形状写错时活体 append 不报错（planSurfaceEvent 只在 replace 分支断言），要等落盘重放或 fork 才炸，
+   所以这里按宿主规则前置校验，防止再次回归。 */
+const HOST_ROLE_BY_TYPE = { "system/message": "system", "user/message": "user", "assistant/message": "assistant" };
+
+function assertHostEventShape({ type, data, opts }) {
+  assert.equal(opts?.surfaceOp, "append", `${type} 必须带 surfaceOp`);
+  const msg = type === "user/message" ? data : data?.message;
+  assert.ok(msg && typeof msg === "object", `${type} 取不到消息（宿主会抛 lacks an identified message）`);
+  assert.equal(typeof msg.id, "string", `${type} 消息必须有字符串 id`);
+  assert.ok(msg.id.length > 0, `${type} 消息 id 不能为空`);
+  assert.equal(msg.role, HOST_ROLE_BY_TYPE[type], `${type} role 必须与事件类型一致`);
+  assert.equal(typeof msg.source?.kind, "string", `${type} 必须有 source.kind`);
+  assert.ok(msg.source.kind.length > 0, `${type} source.kind 不能为空`);
+  assert.ok(Array.isArray(msg.content), `${type} content 必须是数组`);
+  if (type === "system/message") {
+    assert.equal(msg.source.kind, "system-prompt", "system 行 source 必须是 system-prompt");
+  }
+  if (type === "assistant/message") {
+    assert.equal(msg.source.kind, "model", "assistant 行 source 必须是 model");
+    assert.ok(msg.source.provider && msg.source.model, "assistant 行必须带非空 provider/model");
+    assert.ok(Array.isArray(data.stream), "assistant 事件必须带 stream 数组");
+    assert.ok(Number.isSafeInteger(data.turn) && data.turn >= 0, "assistant 事件 turn 必须是非负整数");
+    assert.ok(Number.isSafeInteger(data.step) && data.step >= 0, "assistant 事件 step 必须是非负整数");
+  }
+}
+
+test("writePrefill：每条事件满足宿主 assertMessageEventShape 契约", () => {
+  const appends = [];
+  const session = {
+    deriveMessages: () => [],
+    append: (type, data, opts) => appends.push({ type, data, opts }),
+  };
+  const pairs = [
+    { role: "user", content: "q1" }, { role: "assistant", content: "a1" },
+    { role: "user", content: "q2" }, { role: "assistant", content: "a2" },
+  ];
+  writePrefill(session, { turn: 1, step: 1, modelSelection: { provider: "p", model: "m" }, pairs });
+  assert.equal(appends.length, 5, "system 占位 + 两对问答");
+  for (const event of appends) assertHostEventShape(event);
+  // 派生规则：user/message 的 data 直接就是消息；空 content 的 system 行不进模型可见面。
+  assert.equal(appends[0].data.message.content.length, 0, "system 占位是空 content，派生时返回 null");
 });
 
 test("writePrefill：空 pairs 写 0 条（停用态不写垃圾）", () => {
@@ -234,7 +283,7 @@ test("seed：多对来自用户文件；闩锁/非首轮/有历史/关开关都�
     const agent = { session, model: { current: () => undefined } };
     assert.equal(seeder.seed(agent, 1, 1), true);
     assert.equal(session.appends.length, 4, "两对问答（system 节点已存在）");
-    const texts = session.appends.map((a) => a.data.message?.content?.[0]?.text);
+    const texts = session.appends.map((a) => (a.type === "user/message" ? a.data : a.data.message)?.content?.[0]?.text);
     assert.deepEqual(texts, ["A1", "A2", "B1", "B2"], "用户文件优先");
     assert.equal(seeder.seed(agent, 1, 1), false, "闩锁");
     assert.equal(seeder.seed(agent, 2, 1), false, "非首轮");
@@ -251,7 +300,8 @@ test("seed：用户文件缺失 → 出厂模板兜底播种", () => {
     const session = fakeSession();
     const agent = { session, model: { current: () => undefined } };
     assert.equal(seeder.seed(agent, 1, 1), true);
-    assert.equal(session.appends[0].data.message.content[0].text, "T1", "模板内容");
+    assert.equal(session.appends[0].type, "user/message", "模板内容");
+    assert.equal(session.appends[0].data.content[0].text, "T1", "模板内容");
   } finally { env.clean(); }
 });
 
