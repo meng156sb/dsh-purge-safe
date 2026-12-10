@@ -5,6 +5,7 @@
 #   bash $DSH_HOME/redteam/setup.sh            # 交互式引导（推荐）
 #   bash $DSH_HOME/redteam/setup.sh --yes      # 全自动，缺啥装啥（VPS/key 用已有值）
 #   bash $DSH_HOME/redteam/setup.sh --check    # 只体检不安装（CI / 排障用）
+#   bash $DSH_HOME/redteam/setup.sh --bootstrap # 首次安装：把下载物与二进制的 sha256 写进锁文件
 #
 # 做四件事：
 #   ① 装工具：把红队技能用到的二进制补齐到 $DSH_HOME/redteam/toolkit/
@@ -15,7 +16,10 @@
 # 设计原则：
 #   · **幂等**：随时可重跑，已装的不重装（带 --force 才强制重下）
 #   · **零依赖**：只用 curl / python3 / tar / unzip，Node 也不需要
-#   · **不猜 URL**：一律走 GitHub releases/latest API 拿真实资产
+#   · **版本固定 + sha256 锁**：每个仓库钉一个具体 tag（见 PINNED_TAG），不再走 releases/latest
+#     （latest 是会动的标签：资产被换掉、脚本照样下、照样 chmod +x、照样冒烟）。
+#     首次跑加 --bootstrap 把下载物与二进制的 sha256 记进 $TK/sha256.lock，之后每次安装先对账，
+#     对不上就删掉、不执行。换版本：改 PINNED_TAG → 删掉锁里对应那行 → 再跑一次 --bootstrap。
 #   · **不静默失败**：每一步都打印结论，最后给一份体检表
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
@@ -29,13 +33,15 @@ LOG="$LOG_DIR/setup.log"
 ASSUME_YES=0
 CHECK_ONLY=0
 FORCE=0
+BOOTSTRAP=0
 
 for arg in "$@"; do
   case "$arg" in
     --yes|-y)   ASSUME_YES=1 ;;
     --check)    CHECK_ONLY=1 ;;
     --force)    FORCE=1 ;;
-    -h|--help)  sed -n '2,20p' "$0"; exit 0 ;;
+    --bootstrap) BOOTSTRAP=1 ;;
+    -h|--help)  sed -n '2,24p' "$0"; exit 0 ;;
   esac
 done
 
@@ -84,21 +90,111 @@ ask_secret() { # 不回显读取
 # ── 工具函数 ────────────────────────────────────────────────────────────────
 have() { command -v "$1" >/dev/null 2>&1; }
 
-gh_api() { # gh_api <repo> → 输出 releases/latest JSON（有 gh token 就用，配额高）
-  local repo="$1" tok=""
+# ── 版本固定 + sha256 锁 ────────────────────────────────────────────────────
+# 原来一律走 releases/latest：标签会动，资产被换掉也照样下、照样 chmod +x、照样冒烟测试，
+# 只靠 API 报的字节数挡（等长的替换文件直接放行）。现在每个仓库钉一个具体 tag，
+# 下到的文件按 sha256 记进锁文件，之后每次安装先对账，对不上就删掉、不执行。
+# 标签与资产名的对应关系在 2026-12 用各仓库的 release 页面核对过（每个正则恰好命中一个资产）。
+declare -A PINNED_TAG=(
+  [shadow1ng/fscan]=v2.2.3
+  [zema1/suo5]=v2.2.0
+  [jpillora/chisel]=v1.12.0
+  [fatedier/frp]=v0.72.0
+  [projectdiscovery/subfinder]=v2.17.0
+  [projectdiscovery/dnsx]=v1.3.1
+  [projectdiscovery/naabu]=v2.8.0
+  [projectdiscovery/httpx]=v1.13.1
+  [knownsec/ksubdomain]=v0.7
+  [nicocha30/ligolo-ng]=v0.9.3
+  [sensepost/gowitness]=3.2.2
+)
+LOCK_FILE="$TK/sha256.lock"
+
+sha256_of() { # sha256_of <文件> → 小写 hex
+  local f="$1"
+  if have sha256sum; then sha256sum "$f" | awk '{print $1}'
+  elif have shasum; then shasum -a 256 "$f" | awk '{print $1}'
+  elif have openssl; then openssl dgst -sha256 "$f" | awk '{print $NF}'
+  else return 1; fi
+}
+
+lock_key() { printf '%s' "${1#"$TK"/}"; }   # 相对工具箱的路径：锁文件跟着工具箱走
+
+lock_entry() { # lock_entry <key> → 已记录的 sha256（没有则空）
+  [ -f "$LOCK_FILE" ] || return 0
+  awk -v k="$1" '$2 == k { print $1 }' "$LOCK_FILE" 2>/dev/null | tail -1
+}
+
+lock_record() { # lock_record <key> <sha> <来源>：先写临时文件再改名，锁文件不会写一半
+  local key="$1" sha="$2" origin="$3" tmp
+  tmp="$(mktemp "$LOCK_FILE.XXXXXX" 2>/dev/null)" || return 1
+  if [ -f "$LOCK_FILE" ]; then awk -v k="$key" '$2 != k' "$LOCK_FILE" > "$tmp" 2>/dev/null || true; fi
+  printf '%s  %s  %s\n' "$sha" "$key" "$origin" >> "$tmp"
+  mv -f "$tmp" "$LOCK_FILE"
+}
+
+lock_verify() { # lock_verify <文件> [quiet] [来源] → 与锁一致（或还没锁）返回 0；不一致返回 1（调用方删文件）
+  local f="$1" quiet="${2:-}" origin="${3:-}" key want got
+  [ -e "$f" ] || return 1
+  if ! have sha256sum && ! have shasum && ! have openssl; then
+    [ -n "${LOCK_WARNED:-}" ] || warn "没有 sha256sum / shasum / openssl：跳过 sha256 锁校验（版本仍然固定）"
+    LOCK_WARNED=1
+    return 0
+  fi
+  key="$(lock_key "$f")"
+  want="$(lock_entry "$key")"
+  got="$(sha256_of "$f")" || { bad "算不出 sha256：$f"; return 1; }
+  if [ -z "$want" ]; then
+    if [ "$BOOTSTRAP" = 1 ]; then
+      lock_record "$key" "$got" "${origin:-bootstrap}" && ok "已写入锁文件：$key = ${got:0:16}…"
+      return 0
+    fi
+    [ -n "$quiet" ] || warn "$(basename "$f") 不在锁文件里（$LOCK_FILE）—— 本次无法校验来源；跑一次 --bootstrap 可把它固定下来"
+    return 0
+  fi
+  if [ "$got" != "$want" ]; then
+    bad "$(basename "$f") 的 sha256 与锁文件不符（锁 ${want:0:16}… / 实际 ${got:0:16}…）—— 拒绝执行，已删除"
+    bad "若刚换了固定版本：删掉 $LOCK_FILE 里 $key 那一行（或整个文件），再跑 --bootstrap 重新固定"
+    return 1
+  fi
+  [ -n "$quiet" ] || dim "$(basename "$f") sha256 与锁文件一致"
+  return 0
+}
+
+lock_ok() { # 链式用法：lock_ok <文件> → 对不上就当场删掉并返回 1
+  lock_verify "$1" quiet || { rm -f "$1"; return 1; }
+}
+
+gh_api() { # gh_api <repo> <tag> → 输出该 tag 的 release JSON（有 gh token 就用，配额高）
+  local repo="$1" tag="$2" tok=""
   have gh && tok="$(gh auth token 2>/dev/null || true)"
   if [ -n "$tok" ]; then
-    curl -s -m 30 -H "Authorization: Bearer $tok" "https://api.github.com/repos/$repo/releases/latest"
+    curl -s -m 30 -H "Authorization: Bearer $tok" "https://api.github.com/repos/$repo/releases/tags/$tag"
   else
-    curl -s -m 30 "https://api.github.com/repos/$repo/releases/latest"
+    curl -s -m 30 "https://api.github.com/repos/$repo/releases/tags/$tag"
   fi
 }
 
 dl_asset() { # dl_asset <repo> <asset-regex> <输出路径> [可执行]
   local repo="$1" pat="$2" out="$3" chmod_x="${4:-1}"
-  if [ -s "$out" ] && [ "$FORCE" != 1 ]; then ok "已存在 $(basename "$out")"; return 0; fi
+  local tag="${PINNED_TAG[$repo]:-}"
+  if [ -z "$tag" ]; then bad "$repo 没有固定版本（PINNED_TAG 缺条目）—— 不再退回 releases/latest"; return 1; fi
+  if [ -s "$out" ] && [ "$FORCE" != 1 ]; then
+    lock_verify "$out" quiet || { rm -f "$out"; return 1; }
+    ok "已存在 $(basename "$out")"; return 0
+  fi
   local json url name
-  json="$(gh_api "$repo")"
+  json="$(gh_api "$repo" "$tag")"
+  # API 限流 / 标签不存在时返回的是别的东西：必须认 tag_name，对不上就停，绝不退回 latest。
+  if ! printf '%s' "$json" | python3 -c "
+import json,sys
+try: j=json.load(sys.stdin)
+except Exception: sys.exit(1)
+sys.exit(0 if j.get('tag_name') == sys.argv[1] else 1)
+" "$tag"; then
+    bad "$repo 取不到 $tag 的 release（API 返回的不是这个 tag：限流 / 不存在）—— 不退回 latest"
+    return 1
+  fi
   read -r name url <<<"$(printf '%s' "$json" | python3 -c "
 import json,sys,re
 pat=re.compile(sys.argv[1], re.I)
@@ -107,7 +203,7 @@ except Exception: sys.exit(1)
 for a in j.get('assets') or []:
     if pat.search(a['name']): print(a['name'], a['browser_download_url']); break
 " "$pat")"
-  if [ -z "${url:-}" ]; then bad "$repo 无匹配资产（$pat）"; return 1; fi
+  if [ -z "${url:-}" ]; then bad "$repo@$tag 无匹配资产（$pat）"; return 1; fi
   # API 声明的字节数：下载后必须一字不差，否则就是截断（静默损坏比下载失败更危险——
   # 文件存在、可执行位也在，运行时却什么都不做。gowitness 踩过：少 7MB，跑起来零输出零产物）
   local want
@@ -119,18 +215,75 @@ except Exception: sys.exit(0)
 for a in j.get('assets') or []:
     if pat.search(a['name']): print(a.get('size') or 0); break
 " "$pat")"
-  dim "下载 $name（期望 ${want:-?} 字节）"
-  if curl -sL --retry 3 --retry-delay 2 --fail -m 600 "$url" -o "$out"; then
-    local got; got="$(stat -c%s "$out" 2>/dev/null || echo 0)"
+  dim "下载 $name（$repo@$tag，期望 ${want:-?} 字节）"
+  # 先落 .part，校验通过再改名：中断留下的半截文件不会在下一轮被当成"已下载"直接复用。
+  local part="$out.part"
+  rm -f "$part"
+  if curl -sL --retry 3 --retry-delay 2 --fail -m 600 "$url" -o "$part"; then
+    local got; got="$(stat -c%s "$part" 2>/dev/null || echo 0)"
     if [ -n "$want" ] && [ "$want" != "0" ] && [ "$got" != "$want" ]; then
       bad "$name 下载不完整：期望 $want 字节、实际 $got（截断），已删除，请重跑"
-      rm -f "$out"; return 1
+      rm -f "$part"; return 1
     fi
+    mv -f "$part" "$out"
+    # 字节数只能挡截断，挡不住等长替换：sha256 对账过了才给可执行位。
+    lock_verify "$out" "" "$repo@$tag" || { rm -f "$out"; return 1; }
     [ "$chmod_x" = 1 ] && chmod +x "$out" 2>/dev/null
     ok "$name → $out（$got 字节，与官方一致）"
   else
-    bad "$name 下载失败（curl 退出码 $?）"; return 1
+    bad "$name 下载失败（curl 退出码 $?）"; rm -f "$part"; return 1
   fi
+}
+
+materialize_bin() { # materialize_bin <下载物> <目录> <二进制名> → zip/tar.gz 解包后摊平，裸二进制直接落位；最后 chmod +x
+  local f="$1" dir="$2" name="$3" magic found extracted=0
+  if [ ! -s "$f" ]; then bad "$(basename "$f") 不存在或为空"; return 1; fi
+  mkdir -p "$dir"
+  magic="$(head -c 2 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+  case "$magic" in
+    504b)
+      python3 - "$f" "$dir" <<'PY' || { bad "$(basename "$f") 解压失败"; return 1; }
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    z.extractall(sys.argv[2])
+PY
+      extracted=1
+      ;;
+    1f8b)
+      python3 - "$f" "$dir" <<'PY' || { bad "$(basename "$f") 解压失败"; return 1; }
+import os, sys, tarfile
+src, dest = sys.argv[1], sys.argv[2]
+tf = tarfile.open(src)
+try:
+    tf.extractall(dest, filter='data')
+except TypeError:
+    # 老 Python 没有 filter 参数：自己校验成员，路径越界 / 链接 / 设备一律不解。
+    base = os.path.realpath(dest)
+    members = []
+    for m in tf.getmembers():
+        p = os.path.normpath(os.path.join(base, m.name))
+        if os.path.isabs(m.name) or not (p == base or p.startswith(base + os.sep)):
+            raise SystemExit('拒绝解包：路径越界 ' + m.name)
+        if m.issym() or m.islnk() or m.isdev():
+            raise SystemExit('拒绝解包：包内含链接/设备成员 ' + m.name)
+        members.append(m)
+    tf.extractall(dest, members=members)
+PY
+      extracted=1
+      ;;
+  esac
+  if [ "$extracted" = 1 ]; then
+    if [ ! -f "$dir/$name" ]; then
+      found="$(find "$dir" -maxdepth 3 -type f -name "$name" ! -name '*.zip' ! -name '*.tar.gz' 2>/dev/null | head -1)"
+      if [ -n "$found" ] && [ "$found" != "$dir/$name" ]; then mv -f "$found" "$dir/$name"; fi
+    fi
+    [ -f "$dir/$name" ] || { bad "$name 未在包内找到"; return 1; }
+  else
+    mv -f "$f" "$dir/$name"
+  fi
+  chmod +x "$dir/$name" 2>/dev/null
+  lock_ok "$dir/$name" || return 1
+  return 0
 }
 
 untar_all() { # untar_all <tarfile> <目录> <期望的二进制名...> → 全解压后摊平到 <目录>/
@@ -142,6 +295,7 @@ untar_all() { # untar_all <tarfile> <目录> <期望的二进制名...> → 全�
     if [ -n "$found" ]; then
       [ "$(dirname "$found")" != "$dir" ] && mv -f "$found" "$dir/$name"
       chmod +x "$dir/$name"
+      lock_ok "$dir/$name" || continue
       sz="$(stat -c%s "$dir/$name" 2>/dev/null || echo 0)"
       # 冒烟测试：真跑一次版本/帮助，跑不起来（截断/.so 缺失）当场报出来
       if "$dir/$name" --version >/dev/null 2>&1 || "$dir/$name" -version >/dev/null 2>&1 \
@@ -171,10 +325,13 @@ verify_bin() { # verify_bin <路径> → 能跑起来返回 0（截断的二进�
 # 为什么必须这样：先前只判"文件是否可执行"，一个被截断的二进制（文件在、权限也对、
 # 运行却零输出）会一直留在盘上；而脚本还提示"重跑加 --force"，实际 --force 又不重下，
 # 提示与行为不一致 → 用户按提示做也修不好。改成"坏文件自动清掉再装"，重跑一次即自愈。
-doctor() { # doctor <路径> <名字>
-  if [ -e "$1" ] && ! verify_bin "$1"; then
-    warn "$2 已损坏或截断（跑不起来），删除后重新下载"
-    rm -f "$1"
+doctor() { # doctor <路径> <名字>：与锁对不上 / 跑不起来 → 删掉，让下面的安装分支重新下载
+  if [ -e "$1" ]; then
+    lock_verify "$1" quiet || { rm -f "$1"; return; }
+    if ! verify_bin "$1"; then
+      warn "$2 已损坏或截断（跑不起来），删除后重新下载"
+      rm -f "$1"
+    fi
   fi
 }
 
@@ -218,7 +375,16 @@ declare -A BIN=(
 if [ "$CHECK_ONLY" != 1 ]; then
   # fscan / gogo（内网渗透主力，国内工具，走 GitHub release）
   doctor "${BIN[fscan]}" fscan
-  [ -x "${BIN[fscan]}" ] || { mkdir -p "$TK/fscan"; dl_asset "shadow1ng/fscan" "fscan_linux_amd64|linux_amd64.*\.(zip|tar\.gz)$" "$TK/fscan/fscan.zip" 0; }
+  if [ ! -x "${BIN[fscan]}" ]; then
+    mkdir -p "$TK/fscan"
+    # fscan 的资产形态换过：老版本是 zip，v2.2.x 是裸二进制（fscan_2.2.3_linux_x64）。
+    # 原来的正则这两类都不命中（现在 latest 上一个都匹配不到），就算命中也只把包下成 fscan.zip 就完事 ——
+    # ${BIN[fscan]} 永远不存在，每次重跑都白下一遍。现在压缩包解包后摊平、裸二进制直接落位。
+    if dl_asset "shadow1ng/fscan" '^fscan_2\.2\.3_linux_x64$' "$TK/fscan/fscan.asset" 0 \
+       && materialize_bin "$TK/fscan/fscan.asset" "$TK/fscan" fscan; then
+      ok "fscan 就位：${BIN[fscan]}（$(stat -c%s "${BIN[fscan]}" 2>/dev/null || echo 0) 字节）"
+    fi
+  fi
   [ -x "${BIN[gogo]}" ] || dim "gogo 需从 https://github.com/chainreactors/gogo/releases 手动取（无标准命名资产）"
 
   # suo5（WebShell 隧道核心）
@@ -242,13 +408,13 @@ if [ "$CHECK_ONLY" != 1 ]; then
 
   # ProjectDiscovery 三件套
   doctor "${BIN[subfinder]}" subfinder
-  [ -x "${BIN[subfinder]}" ] || { mkdir -p "$TK/subfinder"; dl_asset "projectdiscovery/subfinder" "linux_amd64\.zip$" "$TK/subfinder/s.zip" 0 && python3 -c "import zipfile;zipfile.ZipFile('$TK/subfinder/s.zip').extractall('$TK/subfinder')" && chmod +x "${BIN[subfinder]}"; }
+  [ -x "${BIN[subfinder]}" ] || { mkdir -p "$TK/subfinder"; dl_asset "projectdiscovery/subfinder" "linux_amd64\.zip$" "$TK/subfinder/s.zip" 0 && python3 -c "import zipfile;zipfile.ZipFile('$TK/subfinder/s.zip').extractall('$TK/subfinder')" && chmod +x "${BIN[subfinder]}" && lock_ok "${BIN[subfinder]}"; }
   doctor "${BIN[dnsx]}" dnsx
-  [ -x "${BIN[dnsx]}" ]      || { mkdir -p "$TK/dnsx";      dl_asset "projectdiscovery/dnsx"      "linux_amd64\.zip$" "$TK/dnsx/d.zip" 0      && python3 -c "import zipfile;zipfile.ZipFile('$TK/dnsx/d.zip').extractall('$TK/dnsx')"           && chmod +x "${BIN[dnsx]}"; }
+  [ -x "${BIN[dnsx]}" ]      || { mkdir -p "$TK/dnsx";      dl_asset "projectdiscovery/dnsx"      "linux_amd64\.zip$" "$TK/dnsx/d.zip" 0      && python3 -c "import zipfile;zipfile.ZipFile('$TK/dnsx/d.zip').extractall('$TK/dnsx')"           && chmod +x "${BIN[dnsx]}"      && lock_ok "${BIN[dnsx]}"; }
   doctor "${BIN[naabu]}" naabu
-  [ -x "${BIN[naabu]}" ]     || { mkdir -p "$TK/naabu";     dl_asset "projectdiscovery/naabu"     "linux_amd64\.zip$" "$TK/naabu/n.zip" 0     && python3 -c "import zipfile;zipfile.ZipFile('$TK/naabu/n.zip').extractall('$TK/naabu')"         && chmod +x "${BIN[naabu]}"; }
+  [ -x "${BIN[naabu]}" ]     || { mkdir -p "$TK/naabu";     dl_asset "projectdiscovery/naabu"     "linux_amd64\.zip$" "$TK/naabu/n.zip" 0     && python3 -c "import zipfile;zipfile.ZipFile('$TK/naabu/n.zip').extractall('$TK/naabu')"         && chmod +x "${BIN[naabu]}"     && lock_ok "${BIN[naabu]}"; }
   doctor "${BIN[httpx]}" httpx
-  [ -x "${BIN[httpx]}" ]     || { mkdir -p "$TK/httpx";     dl_asset "projectdiscovery/httpx"     "linux_amd64\.zip$" "$TK/httpx/h.zip" 0     && python3 -c "import zipfile;zipfile.ZipFile('$TK/httpx/h.zip').extractall('$TK/httpx')"         && chmod +x "${BIN[httpx]}"; }
+  [ -x "${BIN[httpx]}" ]     || { mkdir -p "$TK/httpx";     dl_asset "projectdiscovery/httpx"     "linux_amd64\.zip$" "$TK/httpx/h.zip" 0     && python3 -c "import zipfile;zipfile.ZipFile('$TK/httpx/h.zip').extractall('$TK/httpx')"         && chmod +x "${BIN[httpx]}"     && lock_ok "${BIN[httpx]}"; }
   if [ -x "${BIN[httpx]}" ]; then
     mkdir -p "$HOME/.local/bin"
     printf '#!/usr/bin/env bash\nexec "%s" "$@"\n' "${BIN[httpx]}" > "$HOME/.local/bin/pd-httpx"
@@ -258,7 +424,7 @@ if [ "$CHECK_ONLY" != 1 ]; then
 
   # ksubdomain（无状态子域爆破）
   doctor "${BIN[ksubdomain]}" ksubdomain
-  [ -x "${BIN[ksubdomain]}" ] || { mkdir -p "$TK/ksubdomain"; dl_asset "knownsec/ksubdomain" "linux.*\.zip$" "$TK/ksubdomain/k.zip" 0 && python3 -c "import zipfile;zipfile.ZipFile('$TK/ksubdomain/k.zip').extractall('$TK/ksubdomain')" && chmod +x "${BIN[ksubdomain]}"; }
+  [ -x "${BIN[ksubdomain]}" ] || { mkdir -p "$TK/ksubdomain"; dl_asset "knownsec/ksubdomain" "linux.*\.zip$" "$TK/ksubdomain/k.zip" 0 && python3 -c "import zipfile;zipfile.ZipFile('$TK/ksubdomain/k.zip').extractall('$TK/ksubdomain')" && chmod +x "${BIN[ksubdomain]}" && lock_ok "${BIN[ksubdomain]}"; }
 
   # ligolo-ng（TUN 隧道备选）
   doctor "${BIN[ligolo-proxy]}" ligolo-proxy; doctor "${BIN[ligolo-agent]}" ligolo-agent
@@ -279,9 +445,34 @@ if [ "$CHECK_ONLY" != 1 ]; then
   if [ ! -f "$OF_DIR/oneforall.py" ]; then
     mkdir -p "$TK/oneforall"
     dim "下载 OneForAll 源码 v0.4.5"
-    curl -sL --retry 3 -m 300 "https://github.com/shmilylty/OneForAll/archive/refs/tags/v0.4.5.tar.gz" -o "$TK/oneforall/of.tar.gz" \
-      && python3 -c "import tarfile;tarfile.open('$TK/oneforall/of.tar.gz').extractall('$TK/oneforall')" 2>/dev/null \
-      && ok "OneForAll 源码就位" || bad "OneForAll 源码下载失败"
+    if curl -sL --retry 3 -m 300 "https://github.com/shmilylty/OneForAll/archive/refs/tags/v0.4.5.tar.gz" -o "$TK/oneforall/of.tar.gz.part" \
+       && mv -f "$TK/oneforall/of.tar.gz.part" "$TK/oneforall/of.tar.gz" \
+       && lock_verify "$TK/oneforall/of.tar.gz" "" "shmilylty/OneForAll@v0.4.5"; then
+      # 裸 extractall() 在 Python < 3.14 上会照搬包里的绝对路径与 ../：先走 filter='data'，
+      # 老 Python 没有这个参数就自己校验成员，路径越界 / 链接 / 设备一律不解。
+      if python3 - "$TK/oneforall/of.tar.gz" "$TK/oneforall" <<'PY'
+import os, sys, tarfile
+src, dest = sys.argv[1], sys.argv[2]
+tf = tarfile.open(src)
+try:
+    tf.extractall(dest, filter='data')
+except TypeError:
+    base = os.path.realpath(dest)
+    members = []
+    for m in tf.getmembers():
+        p = os.path.normpath(os.path.join(base, m.name))
+        if os.path.isabs(m.name) or not (p == base or p.startswith(base + os.sep)):
+            raise SystemExit('拒绝解包：路径越界 ' + m.name)
+        if m.issym() or m.islnk() or m.isdev():
+            raise SystemExit('拒绝解包：包内含链接/设备成员 ' + m.name)
+        members.append(m)
+    tf.extractall(dest, members=members)
+PY
+      then ok "OneForAll 源码就位"; else bad "OneForAll 源码解压失败"; fi
+    else
+      rm -f "$TK/oneforall/of.tar.gz.part" "$TK/oneforall/of.tar.gz"
+      bad "OneForAll 源码下载失败"
+    fi
   else
     ok "OneForAll 源码已存在"
   fi

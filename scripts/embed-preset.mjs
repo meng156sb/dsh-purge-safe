@@ -1,13 +1,23 @@
 /**
  * 把 presets/ 的出厂内容生成 lib/preset-embedded.mjs（模板字符串形态，直观可读）。
  * 用法：node scripts/embed-preset.mjs
+ *       node scripts/embed-preset.mjs --check   # 只在内存里重新生成并与 lib/preset-embedded.mjs 比对，不落盘（npm test 用）
  * 源：presets/system-prompt.md + presets/prefill.json → 目标：lib/preset-embedded.mjs
- * 转义规则：模板字符串内 ` → \` ，${ → \${ ，反斜杠保持原样（内容不含裸反斜杠时无影响，
- * 现内容中的 \n 是 code fence 示例里的字面反斜杠+n，模板串里原样保留即为字面量，与 JSON 形态一致）。
+ * 转义规则（顺序不能换）：先 反斜杠 → \\ ，再 ` → \` ，最后 ${ → \${ 。
+ *   反斜杠必须第一个转：后两步自己转出来的 \ 若先转就会被再转一次；
+ *   反斜杠不转的话，内容里的字面 \n（code fence 示例里的反斜杠+n）在模板串里会变成真换行，与 JSON 形态对不上。
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const argv = process.argv.slice(2);
+const CHECK = argv.includes("--check");
+const unknownArgs = argv.filter((arg) => arg !== "--check");
+if (unknownArgs.length > 0) {
+	console.error("embed-preset: 未知参数 " + unknownArgs.join(" ") + "（只支持 --check）");
+	process.exit(2);
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const md = readFileSync(join(root, "presets", "system-prompt.md"), "utf8");
@@ -31,5 +41,42 @@ const out = header
   + "/** 出厂预填充模板（prefill.json 原文）。 */\n"
   + "export const EMBEDDED_PREFILL_JSON = `" + esc(pf) + "`;\n";
 
-writeFileSync(join(root, "lib", "preset-embedded.mjs"), out, "utf8");
-console.log("written lib/preset-embedded.mjs bytes:", Buffer.byteLength(out));
+const target = join(root, "lib", "preset-embedded.mjs");
+
+/** --check 的差异摘要：只列前几处不同的行，够定位是哪一版漂了。 */
+function diffSummary(expected, actual) {
+	const a = expected.split("\n");
+	const b = actual.split("\n");
+	const clip = (line) => (line.length > 160 ? line.slice(0, 160) + " …" : line);
+	const lines = ["  重新生成 " + a.length + " 行 / 仓库里 " + b.length + " 行（- = 由 presets/ 重新生成，+ = 仓库里的 lib/preset-embedded.mjs）"];
+	let shown = 0;
+	for (let i = 0; i < Math.max(a.length, b.length) && shown < 8; i += 1) {
+		if (a[i] === b[i]) continue;
+		shown += 1;
+		lines.push("  @@ 第 " + (i + 1) + " 行 @@");
+		lines.push("  - " + clip(a[i] === undefined ? "" : a[i]));
+		lines.push("  + " + clip(b[i] === undefined ? "" : b[i]));
+	}
+	lines.push("  修法：确认 presets/ 是想要的那一版，再跑 node scripts/embed-preset.mjs（会重写 lib/preset-embedded.mjs）");
+	return lines.join("\n");
+}
+
+if (CHECK) {
+	let current;
+	try {
+		current = readFileSync(target, "utf8");
+	} catch (error) {
+		console.error("check FAILED: 读不到 " + target + "（" + (error && error.message ? error.message : error) + "）");
+		process.exit(1);
+	}
+	if (current === out) {
+		console.log("check ok: lib/preset-embedded.mjs 与 presets/ 一致（" + Buffer.byteLength(out) + " bytes）");
+	} else {
+		console.error("check FAILED: lib/preset-embedded.mjs 与 presets/ 不一致");
+		console.error(diffSummary(out, current));
+		process.exitCode = 1;
+	}
+} else {
+	writeFileSync(target, out, "utf8");
+	console.log("written lib/preset-embedded.mjs bytes:", Buffer.byteLength(out));
+}

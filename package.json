@@ -32,8 +32,6 @@
     "README.en.md",
     "release-notes.md",
     "LICENSE",
-    "CONTRIBUTORS.md",
-    "CONTRIBUTING.md",
     "NOTICE",
     "README.zh-CN.md",
     "README.ja.md",
@@ -47,7 +45,6 @@
     "!**/*.{pem,key,p12,pfx,keystore,jks}",
     "!**/{id_rsa,id_dsa,id_ecdsa,id_ed25519}",
     "!**/{credentials,credentials.*,service-account*}.json",
-    "!**/default-prompt-inject*.md",
     "!**/*.{bak,asar,tgz,log}",
     "!**/{.DS_Store,Thumbs.db}",
     "!**/*.{iml,ipr,iws,code-workspace}",
@@ -55,7 +52,8 @@
   ],
   "scripts": {
     "build:client": "node scripts/build-client.mjs",
-    "test": "node test/redteam-core.mjs && node test/prefill.mjs"
+    "embed-preset": "node scripts/embed-preset.mjs",
+    "test": "node test/redteam-core.mjs && node test/prefill.mjs && node scripts/build-client.mjs --check && node scripts/embed-preset.mjs --check && node verify-patches.js"
   },
   "license": "Apache-2.0",
   "keywords": [
@@ -92,7 +90,7 @@
     "@deepseek-ai/cordis": "^4.0.1"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.5"
   },
   "dshTarget": "0.2.2-rc.5",
   "dshTargets": [
