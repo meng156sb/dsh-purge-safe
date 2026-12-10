@@ -53,7 +53,7 @@
   "scripts": {
     "build:client": "node scripts/build-client.mjs",
     "embed-preset": "node scripts/embed-preset.mjs",
-    "test": "node test/redteam-core.mjs && node test/prefill.mjs && node scripts/build-client.mjs --check && node scripts/embed-preset.mjs --check && node verify-patches.js"
+    "test": "node test/redteam-core.mjs && node test/prefill.mjs && node test/identity-anchor.mjs && node scripts/build-client.mjs --check && node scripts/embed-preset.mjs --check && node verify-patches.js"
   },
   "license": "Apache-2.0",
   "keywords": [
