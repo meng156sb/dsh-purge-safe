@@ -20,10 +20,6 @@
   },
   "files": [
     "lib",
-    "!lib/default-prompt-inject.md",
-    "!lib/default-prompt-inject.md.bak",
-    "!lib/default-prompt-inject.zh.md",
-    "!lib/default-prompt-inject.en.md",
     "bin",
     "docs",
     "!docs/agents",
@@ -58,9 +54,8 @@
     "!scripts/{tmp,test}-*.mjs"
   ],
   "scripts": {
-    "embed-prompt": "node scripts/embed-default-prompt.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "test": "node test/redteam-core.mjs"
+    "test": "node test/redteam-core.mjs && node test/prefill.mjs"
   },
   "license": "Apache-2.0",
   "keywords": [

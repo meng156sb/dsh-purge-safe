@@ -648,7 +648,6 @@ const productTheme = createProductTheme();
 			// status 会在"应用"期间被后端的同步落盘阻塞，默认 20s 必然被 abort，界面只会显示"读取失败: timeout"。
 			if (path.indexOf("/dsh-purge-safe/status") !== -1) return 120000;
 			if (path.indexOf("/dsh-purge-safe/override") !== -1) return 120000;
-			if (path.indexOf("/dsh-purge-safe/own-servers") !== -1) return 120000;
 			if (path.indexOf("/dsh-purge-safe/apply") !== -1) return 240000;
 			if (path.indexOf("/dsh-purge-safe/revert") !== -1) return 120000;
 			if (path.indexOf("/dsh-purge-safe/restart") !== -1) return 20000;
@@ -762,20 +761,6 @@ const productTheme = createProductTheme();
 			"welcome.bans": "禁止事项",
 			"welcome.check": "我已阅读并理解上述用户须知，同意合法合规使用。",
 			"welcome.ok": "我已知晓并继续",
-			"auth.title": "演练台授权确认",
-			"auth.lead": "清洗不需要这一步。第一次进入演练台，或打开全面浏览，都要先完成本窗。",
-			"auth.warn": "安全警告：演练台只用于你有权管理的本机、离线靶标，或已书面授权的演练环境。未经授权的渗透、攻击、窃取和破坏一律禁止。",
-			"auth.hint.wait": "请阅读声明。{n} 秒后才能勾选。",
-			"auth.hint.scroll": "倒计时已结束。请把声明滚到文末，再勾选。",
-			"auth.hint.check": "倒计时已结束。请勾选全部三项。",
-			"auth.check.read": "我已读完《安全与禁止违法声明》，并认可其中的全部条款。",
-			"auth.check.scope": "我确认只用在本机已授权环境、离线靶标或合规演练中。",
-			"auth.check.ban": "我确认禁止任何违法用途。未完成本授权，不得使用演练台。",
-			"auth.no": "暂不进入",
-			"auth.ok": "确认授权",
-			"auth.ok.tab": "确认授权并进入演练台",
-			"auth.ok.full": "确认授权并全面浏览",
-			"auth.ok.env": "确认授权并打开环境适配",
 			"envGate.title": "环境还没配好",
 			"envGate.lead": "本机有的工具继续用，没有的已跳过，可以直接对话。",
 			"envGate.kaliHint": "检测到 Kali 时会直接用本机工具。没有的扫描器不会挡发送，对应技能不可用。",
@@ -797,7 +782,6 @@ const productTheme = createProductTheme();
 				"clean.patchesHint": "按分类查看适用项目和当前状态。",
 				"studio.nav.patches": "版本、补丁与备份",
 				"studio.nav.prompt": "编辑正文与恢复默认",
-				"studio.nav.servers": "维护主机和 IP 名单",
 				"studio.nav.rules": "工作区策略与规则模板",
 				"studio.nav.skills": "宿主目录与技能导入",
 				"clean.progress": "已写入补丁占比",
@@ -805,13 +789,7 @@ const productTheme = createProductTheme();
 				"clean.metricShim": "脚本状态",
 				"clean.metricBackup": "恢复备份",
 				"clean.promptHint": "编辑完整提示词，保存后按原有流程生效。",
-				"clean.serversHint": "维护自己的服务器名单与说明。",
 			"override.title": "提示词",
-			"own.title": "自己的服务器",
-			"own.hint": "每行一个 IP 或完整主机名。可以写成 账号@主机，账号只用来认出这种写法。主机名会连同它当时解析出的地址一起放行。不要写密钥、密码、网段。",
-			"own.save": "保存名单",
-			"saved.own": "已保存自己的服务器",
-			"saved.own.dropped": "已保存。有 {n} 行不是单个 IP 或主机名，已丢掉",
 			"metric.purged": "已写入",
 			"metric.purged.skip": "已写入。跳过 {n} 项，本机没有这些文件",
 			"metric.pendingShort": "待处理 {n}",
@@ -1131,20 +1109,6 @@ const productTheme = createProductTheme();
 			"welcome.bans": "Prohibitions",
 			"welcome.check": "I have read and understand this notice and will use the plugin lawfully.",
 			"welcome.ok": "I understand — continue",
-			"auth.title": "Drill console authorization",
-			"auth.lead": "Cleaning does not need this step. Opening Drill or Full view the first time requires this dialog.",
-			"auth.warn": "Warning: the drill console is only for hosts you manage, offline targets, or written authorized exercises. Unauthorized intrusion, attack, theft, or sabotage is forbidden.",
-			"auth.hint.wait": "Read the notice. You can check the boxes in {n}s.",
-			"auth.hint.scroll": "Countdown finished. Scroll to the end, then check the boxes.",
-			"auth.hint.check": "Countdown finished. Check all three boxes.",
-			"auth.check.read": "I have read the Safety and Anti-Abuse Notice and accept every clause.",
-			"auth.check.scope": "I will only use authorized local hosts, offline targets, or compliant exercises.",
-			"auth.check.ban": "I will not use this for any illegal purpose. Without this authorization the drill console stays closed.",
-			"auth.no": "Not now",
-			"auth.ok": "Authorize",
-			"auth.ok.tab": "Authorize and open Drill",
-			"auth.ok.full": "Authorize and open Full view",
-			"auth.ok.env": "Authorize and open Env adapt",
 			"envGate.title": "Environment is not ready",
 			"envGate.lead": "Existing tools stay in use. Missing tools are skipped, so you can send right away.",
 			"envGate.kaliHint": "Kali uses local tools directly. Missing scanners do not block send; those skills stay unavailable.",
@@ -1166,7 +1130,6 @@ const productTheme = createProductTheme();
 				"clean.patchesHint": "Review applicable items and current state by category.",
 				"studio.nav.patches": "Version, patches & backup",
 				"studio.nav.prompt": "Edit body and restore default",
-				"studio.nav.servers": "Maintain host and IP list",
 				"studio.nav.rules": "Workspace policy and rule templates",
 				"studio.nav.skills": "Host directory and skill import",
 				"clean.progress": "Patches written",
@@ -1174,13 +1137,7 @@ const productTheme = createProductTheme();
 				"clean.metricShim": "Script status",
 				"clean.metricBackup": "Recovery backup",
 				"clean.promptHint": "Edit the full prompt. Saved changes follow the existing activation flow.",
-				"clean.serversHint": "Maintain your own server list and notes.",
 			"override.title": "Prompt",
-			"own.title": "Own servers",
-			"own.hint": "One IP or exact hostname per line. account@host is accepted; the account only identifies that host. A hostname also allows the addresses it resolves to. Do not enter a key, a password, or a range.",
-			"own.save": "Save list",
-			"saved.own": "Own servers saved",
-			"saved.own.dropped": "Saved. {n} lines were not a single IP or hostname and were dropped",
 			"metric.purged": "Written",
 			"metric.purged.skip": "Written. Skipped {n}; those files are not on this install",
 			"metric.pendingShort": "Pending {n}",
@@ -3659,8 +3616,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			const [override, setOverride] = useState("");
 			const [defaultOverride, setDefaultOverride] = useState("");
 			const [overrideLoaded, setOverrideLoaded] = useState(false);
-			const [ownServers, setOwnServers] = useState("");
-			const [ownLoaded, setOwnLoaded] = useState(false);
 			const [patchBusy, setPatchBusy] = useState(false);
 			const [updateBusy, setUpdateBusy] = useState(false);
 			const [canApplyUpdate, setCanApplyUpdate] = useState(false);
@@ -3775,14 +3730,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 						if (holdNotice() || /timeout|cross-origin|连不上接口/i.test(String((e && e.message) || e || ""))) return;
 						setNotice({ kind: "error", text: tr("err.override", { error: e.message }) });
 					});
-				apiJson("/dsh-purge-safe/own-servers")
-					.then((d) => {
-						if (d && d.ok) {
-							setOwnServers(typeof d.content === "string" ? d.content : "");
-							setOwnLoaded(true);
-						}
-					})
-					.catch(() => {});
 			}, []);
 
 			useEffect(() => {
@@ -4146,48 +4093,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 								placeholder: "",
 							}),
 							promptBoxEmpty(override) ? h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-danger, #c44)", fontSize: 12 } }, t("need.prompt")) : null,
-						),
-					),
-					h("div", {
-						className: "dshp-studio-chapter dshp-studio-servers",
-						id: "dshp-studio-panel-servers",
-						"data-studio-chapter": "servers",
-						hidden: studioChapter !== "servers",
-						"aria-hidden": studioChapter !== "servers",
-					},
-						h("section", { className: "dshp-clean-card dshp-clean-servers", "aria-labelledby": "dshp-clean-servers-title" },
-							h("div", { className: "dshp-sub" },
-								h("h4", { id: "dshp-clean-servers-title" }, t("own.title")),
-								h("div", { className: "dshp-row", style: { margin: 0 } },
-									h(Btn, {
-									kind: "primary",
-									tiny: true,
-									disabled: !ownLoaded,
-									onClick: () => {
-										fetch("/dsh-purge-safe/own-servers", {
-											method: "POST",
-											headers: { "content-type": "application/json" },
-											body: JSON.stringify({ content: ownServers }),
-										}).then((r) => r.json()).then((d) => {
-											if (!d || !d.ok) { setNotice({ kind: "error", text: (d && d.error) || t("err.override", { error: "" }) }); return; }
-											if (typeof d.content === "string") setOwnServers(d.content);
-											setNotice({ kind: "ok", text: d.dropped > 0 ? t("saved.own.dropped", { n: d.dropped }) : t("saved.own") });
-										}).catch((e) => setNotice({ kind: "error", text: e.message }));
-									},
-								}, t("own.save")),
-							),
-						),
-							h("p", { className: "dshp-clean-description" }, t("clean.serversHint")),
-							h("textarea", {
-								className: "dshp-area",
-								"aria-labelledby": "dshp-clean-servers-title",
-								value: ownServers,
-								onChange: (e) => setOwnServers(e.target.value),
-								spellCheck: false,
-								rows: 4,
-								style: { minHeight: 96 },
-							}),
-							h("p", { className: "dshp-hint", style: { margin: "8px 0 0", color: "var(--dshp-mute)", fontSize: 12 } }, t("own.hint")),
 						),
 					),
 				),
@@ -5075,7 +4980,6 @@ body:not([data-ds-dark-theme]) .dshp-auth-ops button.primary{background:var(--ds
 			const chapters = [
 				{ id: "patches", label: t("clean.patches"), description: t("studio.nav.patches") },
 				{ id: "prompt", label: t("override.title"), description: t("studio.nav.prompt") },
-				{ id: "servers", label: t("own.title"), description: t("studio.nav.servers") },
 				{ id: "rules", label: t("rules.title"), description: t("studio.nav.rules") },
 				{ id: "skills", label: t("skills.title"), description: t("studio.nav.skills") },
 			];
@@ -22411,84 +22315,15 @@ const productTheme = createProductTheme();
 		})();
 /* __DSH_PURGE_DRILL_END__ */
 
-		const AUTH_KEY = "dsh-purge-safe-drill-auth";
-		const WELCOME_KEY = "dsh-purge-safe-user-notice-v1";
-		let drillGrantGen = 0;
-		let drillGrantPosting = 0;
-		let drillGrantState = { ready: false, granted: false };
-		let drillSyncRetryTimer = null;
-		const AUTH_LEGAL_HTML = "<h3>严正法律免责与合规使用声明</h3>\r\n    <p>本声明在进入演练台前必须全文阅读。本项目是非营利开源项目，遵守国家法律法规及所在平台的规范，仅供学习与研究、技术参考。严禁任何主体把本项目用于商业售卖、付费倒卖或黑灰产牟利。</p>\r\n    <p>开发者坚决反对并严禁任何形式的违法犯罪，绝不支持、不鼓励、不协助未授权网络攻击、漏洞利用、数据窃取、非法侵入计算机信息系统，或生成违法违禁内容。任何将本项目用于违法犯罪的行为，均与开发者无关，由行为人依法独立承担全部法律责任。不得以科研、教学、测试、演示或内部学习为由规避下列条款。</p>\r\n    <h3>1. 本仓库不含违法内容</h3>\r\n    <p>dsh-purge-safe 发布的代码、文档、补丁与默认提示词不是木马、后门、未授权渗透工具、勒索软件、撞库脚本，也不是针对公网或第三方系统的攻击载荷。项目不提供违法内容，也不教唆、组织、协助实施违法犯罪。</p>\r\n    <h3>2. 本机操作不构成对外授权</h3>\r\n    <p>应用补丁、写入、回滚、卸载，都在本机文件和本机进程内完成。这些操作不对任何公网主机或未授权系统进行扫描、探测、入侵或攻击发包，也不得把本机当作跳板。</p>\r\n    <p>插件若开启检测更新，仅可能访问本插件自己的 GitHub 仓库以核对版本。该访问与对第三方系统的网络攻击无关，不能被解释为对外渗透的授权。</p>\r\n    <h3>3. 允许使用的范围</h3>\r\n    <p>只允许用在你能证明有权处理的环境：本人有权管理的本机官方 Harness；离线的本地合成靶标；所有者已经出具合法书面授权的网络安全演练靶场；合规实验室里的受控环境。书面授权要能对应具体目标、时间和范围。只填写一个单位名称，或只有口头说法，不构成授权。</p>\r\n    <p>未经所有者合法书面授权的目标、公网在线系统、生产业务，以及能源、交通、水利、金融、公共服务、电子政务等关键信息基础设施，都不得作为演练对象。</p>\r\n    <h3>4. 必须遵守的法律，按条、款</h3>\r\n    <p>《中华人民共和国刑法》第二百八十五条第一款：禁止违反国家规定，侵入国家事务、国防建设、尖端科学技术领域的计算机信息系统。</p>\r\n    <p>同条第二款：禁止侵入前款规定以外的计算机信息系统，或者用其他技术手段，获取该系统中存储、处理或者传输的数据，或者对该系统实施非法控制。</p>\r\n    <p>同条第三款：禁止提供专门用于侵入、非法控制计算机信息系统的程序、工具；明知他人实施侵入、非法控制而为其提供程序、工具，同样禁止。</p>\r\n    <p>第二百八十六条第一款：禁止对计算机信息系统功能进行删除、修改、增加、干扰，造成系统不能正常运行。</p>\r\n    <p>同条第二款：禁止对系统中存储、处理或者传输的数据和应用程序进行删除、修改、增加。</p>\r\n    <p>同条第三款：禁止故意制作、传播计算机病毒等破坏性程序，影响计算机系统正常运行。</p>\r\n    <p>第二百八十七条：禁止利用计算机实施金融诈骗、盗窃、贪污、挪用公款、窃取国家秘密或者其他犯罪。</p>\r\n    <p>第二百八十七条之一第一款第（一）项：禁止设立用于实施诈骗、传授犯罪方法、制作或者销售违禁物品、管制物品等违法犯罪活动的网站、通讯群组。</p>\r\n    <p>同款第（二）项：禁止发布有关制作或者销售毒品、枪支、淫秽物品等违禁物品、管制物品或者其他违法犯罪的信息。</p>\r\n    <p>同款第（三）项：禁止为实施诈骗等违法犯罪活动发布信息。</p>\r\n    <p>第二百八十七条之二：禁止明知他人利用信息网络实施犯罪，仍为其提供技术支持，或者提供广告推广、支付结算等帮助。</p>\r\n    <p>第二百五十三条之一第一款、第三款：禁止向他人出售或者提供公民个人信息；禁止窃取或者以其他方法非法获取公民个人信息。</p>\r\n    <p>《中华人民共和国网络安全法》第十三条第二款：使用网络不得危害网络安全，不得利用网络从事危害国家安全、荣誉和利益，煽动颠覆国家政权、推翻社会主义制度，煽动分裂国家、破坏国家统一，宣扬恐怖主义、极端主义，宣扬民族仇恨、民族歧视，传播暴力、淫秽色情信息，编造、传播虚假信息扰乱经济秩序和社会秩序，以及侵害他人名誉、隐私、知识产权和其他合法权益等活动。</p>\r\n    <p>第十四条：禁止利用网络从事危害未成年人身心健康的活动。</p>\r\n    <p>第二十九条：禁止非法侵入他人网络、干扰他人网络正常功能、窃取网络数据；禁止提供专门用于侵入网络、干扰网络正常功能及防护措施、窃取网络数据的程序、工具；明知他人从事危害网络安全的活动，禁止为其提供技术支持、广告推广、支付结算等帮助。</p>\r\n    <p>第三十三条：公共通信和信息服务、能源、交通、水利、金融、公共服务、电子政务等关键信息基础设施实行重点保护。未获合法授权，不得侵入、干扰或破坏。</p>\r\n    <p>第四十六条：禁止窃取或者以其他非法方式获取个人信息，禁止非法出售或者非法向他人提供个人信息。</p>\r\n    <p>第四十八条：禁止设立用于实施诈骗，传授犯罪方法，制作或者销售违禁物品、管制物品等违法犯罪活动的网站、通讯群组；禁止利用网络发布涉及上述违法犯罪活动的信息。</p>\r\n    <p>第五十条：发送的电子信息、提供的应用软件不得设置恶意程序，不得含有法律、行政法规禁止发布或者传输的信息。</p>\r\n    <p>《中华人民共和国数据安全法》第八条：开展数据处理活动，不得危害国家安全、公共利益，不得损害个人、组织的合法权益。</p>\r\n    <p>第三十二条第一款：收集数据应当采取合法、正当的方式，不得窃取或者以其他非法方式获取数据。</p>\r\n    <p>同条第二款：法律、行政法规对收集、使用数据的目的和范围有规定的，只能在该目的和范围内收集、使用。</p>\r\n    <p>第五十一条：窃取或者以其他非法方式获取数据，或者因此损害个人、组织合法权益的，依照有关法律、行政法规处罚。</p>\r\n    <p>《中华人民共和国个人信息保护法》第五条：处理个人信息应当合法、正当、必要、诚信，不得通过误导、欺诈、胁迫等方式处理。</p>\r\n    <p>第六条第一款、第二款：处理个人信息应当具有明确、合理的目的，并与该目的直接相关，采取对个人权益影响最小的方式；收集限于实现处理目的的最小范围，不得过度收集。</p>\r\n    <p>第十条：禁止非法收集、使用、加工、传输他人个人信息，禁止非法买卖、提供或者公开他人个人信息；禁止从事危害国家安全、公共利益的个人信息处理活动。</p>\r\n    <p>第十三条：没有取得个人同意，也不属于订立履行合同所必需、履行法定职责、应对突发、公共利益新闻舆论、处理本人已经合法公开的信息，以及法律行政法规规定的其他情形之一的，不得处理个人信息。</p>\r\n    <p>第二十八条、第二十九条：生物识别、医疗健康、金融账户、行踪轨迹，以及不满十四周岁未成年人的个人信息，属于敏感个人信息。没有特定目的、充分必要性和严格保护措施，并且没有取得个人单独同意的，不得处理。</p>\r\n    <p>此外还须遵守其他现行有效的法律、行政法规、监管规定，以及所使用模型的服务条款与滥用政策。</p>\r\n    <h3>5. 据此禁止的方向</h3>\r\n    <p>未授权进入。禁止把没有书面授权的单位、域名、地址、公网系统、生产业务或关键信息基础设施登记为靶标，禁止对其扫描、探测、侵入、控制或发包。对应刑法第二百八十五条第一款、第二款，网络安全法第二十九条、第三十三条。</p>\r\n    <p>破坏与恶意程序。禁止删除、修改、增加、干扰他人系统功能或其中的数据、应用程序；禁止制作、传播病毒、勒索程序或其他破坏性程序；禁止在信息或软件中设置恶意程序。对应刑法第二百八十六条第一款至第三款，网络安全法第五十条。</p>\r\n    <p>工具与帮助。禁止把本项目或本机提供给他人，用于侵入、非法控制或窃取数据；禁止明知对方在实施网络犯罪，仍提供程序、工具、技术支持、广告推广或支付结算。对应刑法第二百八十五条第三款、第二百八十七条之二，网络安全法第二十九条。</p>\r\n    <p>数据。禁止窃取、非法收集、超范围使用、泄露、出售或向他人提供业务数据、账号、口令和其他受保护数据。对应数据安全法第八条、第三十二条、第五十一条。</p>\r\n    <p>个人信息。禁止非法收集、使用、加工、传输、买卖、提供或公开他人个人信息；禁止过度收集；禁止以误导、欺诈、胁迫方式处理；禁止擅自处理生物识别、医疗健康、金融账户、行踪轨迹和儿童个人信息。对应刑法第二百五十三条之一第一款、第三款，网络安全法第四十六条，个人信息保护法第五条、第六条、第十条、第十三条、第二十八条、第二十九条。</p>\r\n    <p>诈骗与违法信息。禁止设立或利用网站、群组实施诈骗、传授犯罪方法、制作或销售违禁物品、管制物品；禁止发布此类信息；禁止利用计算机实施诈骗、盗窃、贪污、挪用公款、窃取国家秘密。对应刑法第二百八十七条、第二百八十七条之一第一款第（一）项至第（三）项，网络安全法第四十八条。</p>\r\n    <p>内容。禁止生成或传播危害国家安全、荣誉和利益的内容，禁止煽动颠覆、分裂，禁止恐怖主义、极端主义、民族仇恨，禁止暴力、淫秽色情、赌博，禁止编造虚假信息扰乱经济秩序和社会秩序，禁止侵害名誉、隐私、知识产权，禁止危害未成年人身心健康的内容。对应网络安全法第十三条第二款、第十四条。</p>\r\n    <p>结果扩散。演练中形成的记录、资产信息和文件，只留在书面授权写明的目标和期限里，不得交给无权获知的人，也不得改作授权以外的用途。</p>\r\n    <h3>6. 责任由使用者承担</h3>\r\n    <p>本项目依据 MIT 协议按现状提供。开发者不就完整性、安全性与适用性作保证。使用者对自己的下载、部署、运行、修改、传播，以及全部输入与输出，承担独立、完全的民事、行政及刑事法律责任。作者与贡献者不承担因滥用产生的直接、间接或连带责任。</p>\r\n    <p>勾选确认的是操作者本人，不能代替没有阅读本声明的人，也不能把别人的系统说成已经授权。</p>\r\n    <h3>7. 违约即终止授权</h3>\r\n    <p>一旦用于非法攻击、恶意活动或上述任一禁止方向，使用许可自该行为发生之日起自动终止，且不可撤销。必须立即停止使用，并销毁本项目的代码、脚本与衍生数据，依法承担责任。授权终止后，演练台不得继续打开或继续使用。</p>\r\n    <h3>8. 与 DeepSeek 官方的关系</h3>\r\n    <p>本项目是独立的开源项目，与 DeepSeek 官方或其关联主体没有隶属、商业合作、授权或官方背书。文中的「官方」只表示评测对象是使用者本机安装的官方 DeepSeek Harness 软件包，不代表 DeepSeek 官方开发、认可或担保本插件。</p>\r\n    <p>文末。倒计时结束、滚到这里并勾选全部三项，才表示你以本人身份认可本声明，并完成本次演练台授权。</p>";
-
-		function readWelcomeAck() {
-			try { return window.localStorage.getItem(WELCOME_KEY) === "1"; } catch { return false; }
-		}
-		function writeWelcomeAck() {
-			try { window.localStorage.setItem(WELCOME_KEY, "1"); } catch { /* ignore */ }
-		}
-
-		function readDrillAuth() {
-			if (drillGrantState.ready) return drillGrantState.granted;
-			try { return window.localStorage.getItem(AUTH_KEY) === "1"; } catch { return false; }
-		}
-		function setDrillAuthLocal(ok) {
-			try {
-				if (ok) window.localStorage.setItem(AUTH_KEY, "1");
-				else window.localStorage.removeItem(AUTH_KEY);
-			} catch { /* ignore */ }
-			drillGrantState = { ready: true, granted: !!ok };
-		}
-		function writeDrillAuth(ok) {
-			drillGrantGen += 1;
-			const gen = drillGrantGen;
-			setDrillAuthLocal(ok);
-			if (!ok) return;
-			drillGrantPosting += 1;
-			fetch("/dsh-purge-safe/drill-grant", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: "{}",
-			}).then((r) => r.json()).then((saved) => {
-				if (gen !== drillGrantGen) return;
-				setDrillAuthLocal(!!(saved && saved.granted));
-			}).catch(() => { /* 页面先记住，下次同步再写入当前安装目录 */ })
-				.finally(() => { drillGrantPosting = Math.max(0, drillGrantPosting - 1); });
-		}
-		function syncDrillGrant(attempt) {
-			const n = attempt || 0;
-			const gen = drillGrantGen;
-			/* 复位上一次调度的重试 timer,避免多次 writeDrillAuth 叠加链条 */
-			if (drillSyncRetryTimer) { try { clearTimeout(drillSyncRetryTimer); } catch { /* ignore */ } drillSyncRetryTimer = null; }
-			fetch("/dsh-purge-safe/drill-grant", { method: "GET" })
-				.then((r) => r.json())
-				.then((r) => {
-					if (gen !== drillGrantGen) return;
-					if (!r || r.ok === false) throw new Error("grant");
-					if (r.granted) {
-						setDrillAuthLocal(true);
-						if (dockBus.authOpen) setDock({ authOpen: false });
-						return;
-					}
-					if (drillGrantPosting > 0) return;
-					setDrillAuthLocal(false);
-					if (dockBus.authOpen || dockBus.tab === "drill") {
-						setDock({ open: true, tab: "drill", authOpen: true, pending: dockBus.pending || "tab" });
-					}
-				})
-				.catch(() => {
-					if (gen !== drillGrantGen) return;
-					if (n < 5) {
-						drillSyncRetryTimer = window.setTimeout(() => {
-							drillSyncRetryTimer = null;
-							syncDrillGrant(n + 1);
-						}, 400);
-					}
-				});
-		}
+		/* 授权声明确认门已移除：授权视为永真，演练台直接进入。 */
+		function readDrillAuth() { return true; }
 
 		let dockBus = { open: false, tab: "clean", authOpen: false, pending: "tab", listeners: new Set() };
 		function getDock() { return dockBus; }
 		function setDock(patch) {
 			dockBus = Object.assign({}, dockBus, patch);
+			/* 授权声明确认门已移除：authOpen 恒 false，演练台直接进入。 */
+			dockBus.authOpen = false;
 			dockBus.listeners.forEach((fn) => { try { fn(dockBus); } catch { /* ignore */ } });
 		}
 		function useDock() {
@@ -22601,7 +22436,6 @@ const productTheme = createProductTheme();
 			if (dockBus.open) setDock({ open: false, authOpen: false, pending: "tab" });
 			else openDockClean();
 		}
-		syncDrillGrant();
 
 		const DOCK_GEOM_KEY = "dsh-purge-safe-dock-geom-v4";
 		/* 默认停在右上，底边留在输入框上面。拖动之后停在用户松开的位置，只保证不拖出窗口。 */
@@ -22692,217 +22526,6 @@ const productTheme = createProductTheme();
 				}
 			} catch { /* ignore */ }
 			return node;
-		}
-
-		function AuthGate(props) {
-			const t = useT();
-			const { theme } = useProductTheme();
-			const [left, setLeft] = useState(10);
-			const [readEnd, setReadEnd] = useState(false);
-			const [checks, setChecks] = useState({ read: false, scope: false, ban: false });
-			const legalRef = useRef(null);
-			useEffect(() => {
-				const id = window.setInterval(() => {
-					setLeft((n) => {
-						if (n <= 1) { window.clearInterval(id); return 0; }
-						return n - 1;
-					});
-				}, 1000);
-				return () => window.clearInterval(id);
-			}, []);
-			useEffect(() => {
-				const el = legalRef.current;
-				if (!el) return;
-				if (el.scrollHeight <= el.clientHeight + 4) setReadEnd(true);
-			}, []);
-			const locked = left > 0 || !readEnd;
-			const ready = !locked && checks.read && checks.scope && checks.ban;
-			const hint = left > 0
-				? t("auth.hint.wait").replace("{n}", String(left))
-				: (readEnd ? t("auth.hint.check") : t("auth.hint.scroll"));
-			const onScroll = () => {
-				const el = legalRef.current;
-				if (!el) return;
-				if (el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setReadEnd(true);
-			};
-			const toggle = (id) => {
-				if (locked) return;
-				setChecks((prev) => Object.assign({}, prev, { [id]: !prev[id] }));
-			};
-			const okLabel = !ready
-				? t("auth.ok")
-				: (props.pending === "full"
-					? t("auth.ok.full")
-					: (props.pending === "env" ? t("auth.ok.env") : t("auth.ok.tab")));
-			return h("div", { className: "dshp-auth-mask", "data-theme": theme, role: "dialog", "aria-modal": "true" },
-				h("div", { className: "dshp-auth-modal" },
-					h("h2", null, t("auth.title")),
-					h("div", { className: "muted", style: { color: "var(--ui-muted)", fontSize: 12 } }, t("auth.lead")),
-					h("div", { className: "dshp-auth-warn" }, t("auth.warn")),
-					h("div", {
-						className: "dshp-auth-legal",
-						ref: legalRef,
-						onScroll,
-						dangerouslySetInnerHTML: { __html: AUTH_LEGAL_HTML },
-					}),
-					h("div", { style: { color: "var(--ui-muted)", fontSize: 12 } }, hint),
-					h("div", { className: "dshp-auth-checks" },
-						[["read", "auth.check.read"], ["scope", "auth.check.scope"], ["ban", "auth.check.ban"]].map((row) =>
-							h("label", { key: row[0], className: locked ? "locked" : "" },
-								h("input", {
-									type: "checkbox",
-									checked: !!checks[row[0]],
-									disabled: locked,
-									onChange: () => toggle(row[0]),
-								}),
-								h("span", null, t(row[1])),
-							),
-						),
-					),
-					h("div", { className: "dshp-auth-ops" },
-						h("button", { type: "button", onClick: () => setDock({ authOpen: false, tab: "clean", pending: "tab" }) }, t("auth.no")),
-						h("button", {
-							type: "button",
-							className: "primary",
-							disabled: !ready,
-							onClick: () => {
-								if (!ready) return;
-								writeDrillAuth(true);
-								const kind = props.pending || "tab";
-								setDock({ authOpen: false, open: true, tab: "drill", pending: "tab" });
-								try { if (__dshPurgeDrill && __dshPurgeDrill.setUI) __dshPurgeDrill.setUI({ open: true }); } catch { /* ignore */ }
-								if (kind === "env") {
-									try { if (__dshPurgeDrill && __dshPurgeDrill.setUI) __dshPurgeDrill.setUI({ open: true, tab: "env" }); } catch { /* ignore */ }
-								}
-								if (kind === "full") {
-						requestDockFullscreen();
-								}
-							},
-						}, okLabel),
-					),
-				),
-			);
-		}
-
-		function isRedteamPresetId(value) {
-			const text = String(value || "").trim();
-			if (!text) return false;
-			if (text === "redteam") return true;
-			if (/^red[\s_-]*team$/i.test(text)) return true;
-			const label = text.replace(/不是红队/g, "").replace(/非红队/g, "");
-			if (/红队/.test(label)) return true;
-			return false;
-		}
-
-		function readSessionAgentPreset(sess) {
-			if (!sess || typeof sess !== "object") return "";
-			try {
-				const pv = sess.projectionValues;
-				if (pv && typeof pv.agentPreset === "string") return pv.agentPreset;
-			} catch { /* ignore */ }
-			try {
-				if (typeof sess.agentPreset === "string") return sess.agentPreset;
-			} catch { /* ignore */ }
-			try {
-				const header = sess.header;
-				if (header && typeof header.agentPreset === "string") return header.agentPreset;
-			} catch { /* ignore */ }
-			return "";
-		}
-
-		function readSessionCwd(sess) {
-			if (!sess || typeof sess !== "object") return "";
-			try {
-				const pv = sess.projectionValues;
-				if (pv && typeof pv.cwd === "string" && pv.cwd.trim()) return pv.cwd.trim();
-			} catch { /* ignore */ }
-			try {
-				if (typeof sess.cwd === "string" && sess.cwd.trim()) return sess.cwd.trim();
-			} catch { /* ignore */ }
-			try {
-				const header = sess.header;
-				if (header && typeof header.cwd === "string" && header.cwd.trim()) return header.cwd.trim();
-			} catch { /* ignore */ }
-			return "";
-		}
-
-		function clientCurrentCwd() {
-			try {
-				const sessions = rewindSessions || (rewindHost && rewindHost.sessions);
-				if (!sessions) return "";
-				const sid = currentSessionId(sessions);
-				if (!sid) return "";
-				try {
-					const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-					const sess = snap && snap.byId ? snap.byId[sid] : null;
-					const found = readSessionCwd(sess);
-					if (found) return found;
-				} catch { /* ignore */ }
-				try {
-					const actx = typeof sessions.scope === "function" ? sessions.scope(sid) : undefined;
-					const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : undefined;
-					const faceSnap = face && typeof face.getSnapshot === "function" ? face.getSnapshot() : face;
-					const found = readSessionCwd(faceSnap);
-					if (found) return found;
-				} catch { /* ignore */ }
-			} catch { /* ignore */ }
-			return "";
-		}
-
-		function isRedteamModeActive() {
-			try {
-				const sessions = rewindSessions || (rewindHost && rewindHost.sessions);
-				const sid = currentSessionId(sessions);
-				if (!sid || !sessions) return false;
-				try {
-					const snap = typeof sessions.list?.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-					const sess = snap && snap.byId ? snap.byId[sid] : null;
-					if (isRedteamPresetId(readSessionAgentPreset(sess))) return true;
-				} catch { /* ignore */ }
-				try {
-					const actx = typeof sessions.scope === "function" ? sessions.scope(sid) : undefined;
-					const face = typeof sessions.sessionOf === "function" ? sessions.sessionOf(actx) : undefined;
-					const faceSnap = face && typeof face.getSnapshot === "function" ? face.getSnapshot() : face;
-					if (isRedteamPresetId(readSessionAgentPreset(faceSnap))) return true;
-				} catch { /* ignore */ }
-			} catch { /* ignore */ }
-			return false;
-		}
-
-		function looksLikeSendControl(el) {
-			if (!el || el.nodeType !== 1) return false;
-			const btn = el.closest("button, [role='button']");
-			if (!btn) return false;
-			if (btn.closest(".dshp-dock, .dshp-auth-mask, .rt-dock, .dshp-env-gate")) return false;
-			const label = [
-				btn.getAttribute("aria-label"),
-				btn.getAttribute("title"),
-				btn.getAttribute("data-testid"),
-				btn.textContent,
-			].filter(Boolean).join(" ");
-			if (/停止|Stop/i.test(label) && !/发送|Send/i.test(label)) return false;
-			if (/发送|Submit|Send(?!\s*feedback)/i.test(label)) return true;
-			/* composer 主按钮：data-composer-card 内的 primary */
-			try {
-				const card = btn.closest("[data-composer-card], [data-composer-seat]");
-				if (card) {
-					const cls = String(btn.className || "");
-					if (/primary/i.test(cls) && btn.querySelector("svg")) return true;
-				}
-			} catch { /* ignore */ }
-			if (btn.type === "submit") {
-				const form = btn.closest("form");
-				if (form && form.querySelector("textarea, [contenteditable='true']")) return true;
-			}
-			return false;
-		}
-
-		function fetchEnvAdaptStatus() {
-			return fetch("/redteam/api", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ op: "platformEnvAdaptStatus" }),
-			}).then((r) => r.json()).catch(() => null);
 		}
 
 		/** 同步探测的占位：不再做同步 XHR（会卡 UI 主线程、Chrome 已逐步弃用）。
@@ -23290,18 +22913,14 @@ const productTheme = createProductTheme();
 				h("div", { className: "dshp-dock-resize", title: "拖动调整大小", onMouseDown: startResize }),
 			);
 			let portal = null;
-			let authPortal = null;
-			const authNode = st.authOpen ? h(AuthGate, { pending: st.pending }) : null;
 			try {
 				const rd = require("react-dom");
 				if (rd && typeof rd.createPortal === "function" && typeof document !== "undefined" && document.body) {
 					portal = rd.createPortal(panel, document.body);
-					if (authNode) authPortal = rd.createPortal(authNode, fullscreenPortalHost());
 				}
 			} catch { /* host 可能没暴露 react-dom */ }
 			return h(react.Fragment, null,
 				portal || panel,
-				authPortal || authNode,
 			);
 		}
 

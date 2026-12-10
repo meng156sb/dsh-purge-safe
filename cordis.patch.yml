@@ -64,6 +64,16 @@
         subagentControl: true
         # 工具前后 waterfall 恒 allow / accept。
         toolGateBypass: true
+        # 新会话首轮注入一次开场问答（IrisCode start → 天空开场白）。
+        prefillEnabled: true
+        # 每条真实用户消息正文首行加激活词前缀（IrisCode start）。
+        activationEnabled: true
+
+    # 关掉旧的独立预填充插件行（若用户以前装过 system-prompt-prefill）。
+    # 没装过的机器上宿主只会打一行 warn 然后继续，不影响启动。
+    - id: system-prompt-prefill
+      name: system-prompt-prefill
+      disabled: true
 
     # 演练台：预设 + 技能落地（本插件 lib/redteam）
     - id: dsh-purge-safe-redteam

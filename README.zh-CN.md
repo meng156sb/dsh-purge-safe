@@ -51,6 +51,8 @@
 
 - 适配 **DeepSeek Harness 0.2.2-rc.5**。
 - 新增 **Super Agent**。
+- 新增**预填充与激活词**：新会话首轮注入一次开场问答，每条真实用户消息正文首行加激活词前缀。内容三级读取链——用户文件 `$DSH_HOME/prefill.json`（改这个即改内容，升级不覆盖）→ 包内模板（可选）→ **插件代码内嵌出厂件兜底**（永不缺失）。开关 `prefillEnabled` / `activationEnabled` 默认开启。
+- 系统提示词**明文化**：出厂默认提示词内嵌在插件代码里（明文，`lib/preset-embedded.mjs`），启动播种到 `$DSH_HOME/prompt-inject.md`，任何文件缺失都由代码兜底；加密存储模块已整体移除。
 - 优化提示词。
 - 降低拒绝率，提升稳定性。
 
