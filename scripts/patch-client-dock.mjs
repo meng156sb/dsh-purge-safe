@@ -9,12 +9,9 @@ import { spawnSync } from "node:child_process";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const clientPath = join(root, "client.js");
-const legalPath = join(root, "docs", "drill-auth-legal.html");
 
 const BEGIN = "/* __DSH_PURGE_DRILL_BEGIN__ */";
 const END = "/* __DSH_PURGE_DRILL_END__ */";
-
-const LEGAL = readFileSync(legalPath, "utf8").trim();
 
 let client = readFileSync(clientPath, "utf8").replace(/\r\n/g, "\n");
 
@@ -29,21 +26,7 @@ if (!client.includes('"dock.clean"')) {
 			"dock.newSession": "dsh-purge-safe",
 			"dock.full": "全面浏览",
 			"dock.exitFull": "退出全屏",
-			"dock.close": "收起",
-			"dock.unauthorized": "未授权",
-			"auth.title": "演练台授权确认",
-			"auth.lead": "清洗不需要这一步。第一次进入演练台，或打开全面浏览，都要先完成本窗。",
-			"auth.warn": "安全警告：演练台只用于你有权管理的本机、离线靶标，或已书面授权的演练环境。未经授权的渗透、攻击、窃取和破坏一律禁止。",
-			"auth.hint.wait": "请阅读声明。{n} 秒后才能勾选。",
-			"auth.hint.scroll": "倒计时已结束。请把声明滚到文末，再勾选。",
-			"auth.hint.check": "倒计时已结束。请勾选全部三项。",
-			"auth.check.read": "我已读完《安全与禁止违法声明》，并认可其中的全部条款。",
-			"auth.check.scope": "我确认只用在本机已授权环境、离线靶标或合规演练中。",
-			"auth.check.ban": "我确认禁止任何违法用途。未完成本授权，不得使用演练台。",
-			"auth.no": "暂不进入",
-			"auth.ok": "确认授权",
-			"auth.ok.tab": "确认授权并进入演练台",
-			"auth.ok.full": "确认授权并全面浏览",`,
+			"dock.close": "收起",`,
 	);
 	client = client.replace(
 		'\t\t\tnav: "Rules",',
@@ -54,21 +37,7 @@ if (!client.includes('"dock.clean"')) {
 			"dock.newSession": "dsh-purge-safe",
 			"dock.full": "Full view",
 			"dock.exitFull": "Exit full screen",
-			"dock.close": "Collapse",
-			"dock.unauthorized": "Unauthorized",
-			"auth.title": "Drill console authorization",
-			"auth.lead": "Cleaning does not need this step. Opening Drill or Full view the first time requires this dialog.",
-			"auth.warn": "Warning: the drill console is only for hosts you manage, offline targets, or written authorized exercises. Unauthorized intrusion, attack, theft, or sabotage is forbidden.",
-			"auth.hint.wait": "Read the notice. You can check the boxes in {n}s.",
-			"auth.hint.scroll": "Countdown finished. Scroll to the end, then check the boxes.",
-			"auth.hint.check": "Countdown finished. Check all three boxes.",
-			"auth.check.read": "I have read the Safety and Anti-Abuse Notice and accept every clause.",
-			"auth.check.scope": "I will only use authorized local hosts, offline targets, or compliant exercises.",
-			"auth.check.ban": "I will not use this for any illegal purpose. Without this authorization the drill console stays closed.",
-			"auth.no": "Not now",
-			"auth.ok": "Authorize",
-			"auth.ok.tab": "Authorize and open Drill",
-			"auth.ok.full": "Authorize and open Full view",`,
+			"dock.close": "Collapse",`,
 	);
 }
 
@@ -120,7 +89,6 @@ if (!client.includes(".dshp-dock{")) {
 .dshp-auth-legal p{margin:0 0 8px}
 .dshp-auth-checks{display:flex;flex-direction:column;gap:8px;font-size:13px}
 .dshp-auth-checks label{display:flex;gap:8px;align-items:flex-start}
-.dshp-auth-checks label.locked{opacity:.45}
 .dshp-auth-ops{display:flex;justify-content:flex-end;gap:8px}
 .dshp-auth-ops button,.dshp-dock-head button{appearance:none;border:1px solid var(--dsw-alias-border-l1,#444);background:transparent;color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
 .dshp-auth-ops button.primary{background:#2a4033;border-color:#8fbf9a}
@@ -139,29 +107,21 @@ if (!client.includes(".dshp-dock{")) {
 	client = client.slice(0, before) + cssExtra + client.slice(before);
 }
 
-// 3) Insert dock/auth/marker block before installRewindUi
+// 3) Insert dock/marker block before installRewindUi
 const dockBlock = `
-		const AUTH_KEY = "dsh-purge-safe-drill-auth";
-		const AUTH_LEGAL_HTML = ${JSON.stringify(LEGAL)};
-
 		${BEGIN}
 		const __dshPurgeDrill = { CSS: "", Panel: null, setUI: () => {}, useUI: () => ({ open: false }), isFullWindow: () => false, setDockWidth: () => {} };
 		${END}
 
-		function readDrillAuth() {
-			try { return window.localStorage.getItem(AUTH_KEY) === "1"; } catch { return false; }
-		}
-		function writeDrillAuth(ok) {
-			try {
-				if (ok) window.localStorage.setItem(AUTH_KEY, "1");
-				else window.localStorage.removeItem(AUTH_KEY);
-			} catch { /* ignore */ }
-		}
+		/* 授权声明确认门已移除：授权视为永真，演练台直接进入。 */
+		function readDrillAuth() { return true; }
 
 		let dockBus = { open: false, tab: "clean", authOpen: false, pending: "tab", listeners: new Set() };
 		function getDock() { return dockBus; }
 		function setDock(patch) {
 			dockBus = Object.assign({}, dockBus, patch);
+			/* 授权声明确认门已移除：authOpen 恒 false，演练台直接进入。 */
+			dockBus.authOpen = false;
 			dockBus.listeners.forEach((fn) => { try { fn(dockBus); } catch { /* ignore */ } });
 		}
 		function useDock() {
